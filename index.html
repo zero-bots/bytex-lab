@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bytex Lab · ZeroBots run report and ATR flush snapback</title>
+<meta name="description" content="Real results from running the Bytex open-source trading engine: build, 6,206 tests, 65/65 live venue checks on 8 exchanges, and a community strategy backtest with every trade.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<meta property="og:title" content="Bytex Lab · ZeroBots">
+<meta property="og:description" content="Run report and ATR flush snapback strategy for the Bytex open-source trading engine, with the real backtest data.">
+<meta property="og:image" content="https://raw.githubusercontent.com/zero-bots/bytex-lab/main/docs/logo-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+  // set theme before paint: saved choice, else the OS preference
+  (function () {
+    var t = localStorage.getItem('theme');
+    if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+<style>
+  :root, [data-theme="dark"] {
+    --bg: #0B0D10; --card: #0E1116; --line: #1E242D; --ink: #F2F4F7; --mute: #9AA3B0;
+    --lime: #C6FF3D; --accent: #C6FF3D; --coral: #FF6B5A; --grid: rgba(255,255,255,.035);
+    --on-lime: #0B0D10;
+  }
+  [data-theme="light"] {
+    --bg: #F5F6F8; --card: #FFFFFF; --line: #DCE1E7; --ink: #0B0D10; --mute: #566070;
+    --lime: #C6FF3D; --accent: #3F6B00; --coral: #D63E2C; --grid: rgba(0,0,0,.04);
+    --on-lime: #0B0D10;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--ink); background-color: var(--bg);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+    font: 16px/1.6 "Space Grotesk", system-ui, sans-serif;
+  }
+  code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .86em; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 18px; }
+  .brand img { width: 40px; height: 40px; border-radius: 10px; }
+  .brand small { display: block; font-weight: 400; color: var(--mute); font-size: 13px; }
+  .toggle { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  .toggle:focus-visible, .btn:focus-visible, tr[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hero { padding: 48px 0 32px; }
+  .eyebrow { color: var(--accent); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; margin: 0 0 12px; }
+  h1 { font-size: clamp(34px, 6vw, 60px); line-height: 1.05; margin: 0 0 18px; letter-spacing: -.02em; }
+  h1 span { color: var(--accent); }
+  .lead { font-size: clamp(17px, 2vw, 20px); color: var(--mute); max-width: 720px; margin: 0 0 28px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 10px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); color: var(--ink); background: var(--card); }
+  .btn.primary { background: var(--lime); color: var(--on-lime); border-color: var(--lime); }
+  section { padding: 40px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(24px, 3.4vw, 34px); margin: 0 0 8px; letter-spacing: -.01em; }
+  h3 { font-size: 19px; margin: 28px 0 10px; }
+  .sub { color: var(--mute); margin: 0 0 24px; max-width: 760px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .stat .v { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .stat .v.ok { color: var(--accent); }
+  .stat .v.bad { color: var(--coral); }
+  .stat .k { color: var(--mute); font-size: 14px; margin-top: 6px; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--mute); font-weight: 500; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tr[tabindex] { cursor: pointer; }
+  tr[tabindex]:hover, tr.sel { background: color-mix(in srgb, var(--lime) 10%, transparent); }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+  .pos { color: var(--accent); } .neg { color: var(--coral); }
+  .chart { width: 100%; display: block; }
+  .chart text { fill: var(--mute); font: 12px "Space Grotesk", sans-serif; }
+  .diagram text { font-size: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; color: var(--mute); font-size: 13px; margin: 10px 0 0; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--on-lime); background: var(--lime); padding: 2px 8px; border-radius: 6px; margin-left: 8px; vertical-align: middle; }
+  .two { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  .two > *, .grid > * { min-width: 0; }
+  @media (min-width: 900px) { .two { grid-template-columns: 1fr 1fr; } }
+  ol.rules, ul.list { margin: 0; padding-left: 20px; } ol.rules li, ul.list li { margin: 6px 0; }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; overflow-x: auto; margin: 0; }
+  pre code { font-size: 13px; line-height: 1.7; }
+  .chartbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chartbar .note { color: var(--mute); font-size: 13px; }
+  .bars { display: grid; gap: 10px; }
+  .bar { display: grid; grid-template-columns: 130px 1fr 90px; align-items: center; gap: 10px; font-size: 14px; }
+  .bar .track { height: 14px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 4px; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--mute); font-size: 14px; }
+  @media (max-width: 520px) {
+    .bar { grid-template-columns: 96px 1fr 76px; font-size: 13px; }
+    .stat .v { font-size: 26px; }
+    .hide-sm { display: none; }
+    #exchanges td, #exchanges th { white-space: normal; padding: 10px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">
+      <img src="assets/logo.svg" alt="Bytex Lab" width="40" height="40">
+      <span>Bytex Lab<small>by ZeroBots</small></span>
+    </a>
+    <button class="toggle" id="theme" type="button" aria-label="Switch colour theme">Light theme</button>
+  </header>
+
+  <div class="hero">
+    <p class="eyebrow">Bytex Open-Source Trading Engine hackathon</p>
+    <h1>We ran Bytex end to end, <span>and wrote down every number.</span></h1>
+    <p class="lead">A clean build, the full test suite, live checks against 8 exchanges, and a new community strategy, ATR flush snapback, backtested on the engine itself. Every figure on this page comes from those runs.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/BYTEX-TRADE/bytex/issues/2043">Run report #2043</a>
+      <a class="btn" href="https://github.com/BYTEX-TRADE/bytex/pull/474">Pull request #474</a>
+      <a class="btn" href="https://github.com/zero-bots/bytex-lab">Source of this page</a>
+    </div>
+  </div>
+
+  <section id="run" aria-labelledby="run-h">
+    <h2 id="run-h">Run report</h2>
+    <p class="sub">Clean worktree of <code>main</code> at <code>a0e400c</code>, run on 16 December 2026. Posted as issue #2043.</p>
+    <div class="grid">
+      <div class="card stat"><div class="v ok">0 errors</div><div class="k"><code>dotnet build</code>, 0 warnings, 19.4 s</div></div>
+      <div class="card stat"><div class="v ok">6,206 passed</div><div class="k">full <code>dotnet test</code>: 0 failed, 23 skipped, 10 m 29 s</div></div>
+      <div class="card stat"><div class="v ok">65 / 65</div><div class="k">live venue checks passed across 8 exchanges, 6 m 26 s, public data, no API keys</div></div>
+      <div class="card stat"><div class="v">.NET 10.0.405</div><div class="k">Windows 11 Pro 26H2 (build 26300.10075), x64</div></div>
+    </div>
+
+    <h3>EMA cross example</h3>
+    <p class="sub">The engine's own <code>backtest-ema-cross</code> example gave the same output on 15 and 16 December: 178 orders, 86 positions, win rate 22.1 %, PnL −2,000.33 USDT (−0.20 %), max drawdown 0.24 %.</p>
+  </section>
+
+  <section id="exchanges" aria-labelledby="ex-h">
+    <h2 id="ex-h">8 exchanges, checked live</h2>
+    <p class="sub">Command: <code>BYTEX_LIVE_VENUE_TESTS=1 dotnet test tests/Bytex.Adapters.Tests --filter "FullyQualifiedName~Live"</code>. The run reports one total, so the per-exchange split below is counted from the test source (<code>LiveInstrumentShapeTests</code>, <code>LiveHistoryShapeTests</code>): 45 network checks. The other 20 of the 65 are offline tests whose names contain “Live” (feedback point 2 below).</p>
+    <div class="tablewrap">
+      <table>
+        <thead class="x"><tr><th>Exchange</th><th>Markets listed live</th><th class="hide-sm">Bar history checked on</th><th class="num">Network checks</th><th>Result</th></tr></thead>
+        <tbody id="ex-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="strategy" aria-labelledby="st-h">
+    <h2 id="st-h">Strategy: ATR flush snapback</h2>
+    <p class="sub">Long-only reversal for spot <code>SIM/BTCUSDT</code>, one-minute bars, written as a Bytex v2 strategy document (12 nodes, no custom code). Pull request #474.</p>
+    <div class="two">
+      <div class="card">
+        <h3 style="margin-top:0">Rules</h3>
+        <ol class="rules">
+          <li><b>Flush:</b> the close 10 bars ago minus the previous close is at least <b>2 × ATR(14)</b>. The fall is measured in ATR, so it adapts to how noisy the market is.</li>
+          <li><b>Snapback:</b> this bar closes above the previous bar's high.</li>
+          <li><b>Buy</b> 0.1 BTC at market on that close, only when flat and the daily loss limit (0.05 % of balance) is not hit.</li>
+          <li><b>Exits</b> placed at the venue right away: stop 0.5 ATR under the snapback bar's low, target 2 R, time stop after 60 bars.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">One trade, drawn</h3>
+        <svg viewBox="0 0 420 230" class="chart diagram" role="img" aria-label="Diagram: price falls by two ATR, a bar closes above the previous high, the strategy buys, with a stop under the bar low and a target at two times the risk.">
+          <line x1="20" y1="40" x2="400" y2="40" stroke="var(--accent)" stroke-dasharray="5 6"/>
+          <text x="400" y="32" text-anchor="end">target = entry + 2 R</text>
+          <line x1="20" y1="205" x2="400" y2="205" stroke="var(--coral)" stroke-dasharray="5 6"/>
+          <text x="400" y="222" text-anchor="end">stop = bar low − 0.5 ATR</text>
+          <polyline points="20,70 70,85 120,120 170,170 205,185" fill="none" stroke="var(--coral)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="205,185 240,150 290,110 340,62" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="20" y1="70" x2="20" y2="185" stroke="var(--mute)"/><line x1="14" y1="70" x2="26" y2="70" stroke="var(--mute)"/><line x1="14" y1="185" x2="26" y2="185" stroke="var(--mute)"/>
+          <text x="30" y="135">fall ≥ 2 ATR</text>
+          <circle cx="240" cy="150" r="7" fill="var(--lime)" stroke="var(--bg)" stroke-width="2"/>
+          <text x="252" y="160">buy: close &gt; prev high</text>
+          <text x="20" y="18">time stop: 60 bars</text>
+        </svg>
+      </div>
+    </div>
+
+    <h3>Price and trades <span class="tag">sample data</span></h3>
+    <div class="chartbar">
+      <span class="note" id="pc-note">The engine's synthetic sample catalog: 5,000 one-minute bars, seeded random walk (seed 7). Not market data.</span>
+      <button class="toggle" id="pc-all" type="button" hidden>Show all bars</button>
+    </div>
+    <div class="card" style="padding:10px"><svg id="price" class="chart" role="img" aria-label="Close price of the sample data with buy and sell markers"></svg></div>
+    <div class="legend"><span><i style="background:var(--mute)"></i>close</span><span><b style="color:var(--accent)">▲</b> buy</span><span><b style="color:var(--accent)">▼</b> target hit</span><span><b style="color:var(--coral)">▼</b> stop hit</span><span><b style="color:var(--mute)">▼</b> time stop</span><span>Click a trade in the table to zoom.</span></div>
+
+    <h3>Equity, USDT <span class="tag">sample data</span></h3>
+    <div class="card" style="padding:10px"><svg id="equity" class="chart" role="img" aria-label="Equity curve of the backtest in USDT"></svg></div>
+
+    <h3>Key figures</h3>
+    <div class="grid" id="kpis"></div>
+
+    <h3>All 17 trades</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>Opened (UTC)</th><th class="num">Entry</th><th class="num">Exit</th><th>Exit by</th><th class="num">Gross</th><th class="num">Fees</th><th class="num">Net</th><th class="hide-sm">Entry order</th></tr></thead>
+        <tbody id="trades"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="honest" aria-labelledby="ho-h">
+    <h2 id="ho-h">The honest result: it loses, and here is why</h2>
+    <p class="sub" id="ho-lead"></p>
+    <div class="two">
+      <div class="card">
+        <h3 style="margin-top:0">Fees ate the edge</h3>
+        <div class="bars" id="feebars"></div>
+        <ul class="list" style="margin-top:16px" id="ho-points"></ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Deeper flush, fewer trades</h3>
+        <p class="sub" style="margin-bottom:12px">Same data, one parameter changed at a time (from the PR's README):</p>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th><code>flushAtr</code></th><th class="num">Positions</th><th class="num">Win rate</th><th class="num">Net PnL</th></tr></thead>
+            <tbody>
+              <tr><td>2 (default)</td><td class="num">17</td><td class="num">41.2 %</td><td class="num neg">−135.69</td></tr>
+              <tr><td>2.5</td><td class="num">5</td><td class="num">60.0 %</td><td class="num neg">−8.93</td></tr>
+              <tr><td>3</td><td class="num">2</td><td class="num">50.0 %</td><td class="num neg">−16.52</td></tr>
+              <tr><td>4</td><td class="num">0</td><td class="num">–</td><td class="num">0.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sub" style="margin:12px 0 0">2 is the default because it gives enough trades to check the stop, target and time-stop mechanics, not because it scored best.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="feedback" aria-labelledby="fb-h">
+    <h2 id="fb-h">Feedback we gave the maintainers</h2>
+    <p class="sub">From run report #2043. Nothing failed; these are the rough edges a first-time contributor hits.</p>
+    <div class="grid">
+      <div class="card"><h3 style="margin-top:0">1. Silent live check</h3><p class="sub" style="margin:0">The live check prints nothing for about 6.5 minutes, then one summary line, so you cannot see which venue passed. Suggest <code>--logger "console;verbosity=normal"</code> in the docs, or one line per exchange family.</p></div>
+      <div class="card"><h3 style="margin-top:0">2. “Live” filter is too wide</h3><p class="sub" style="margin:0"><code>FullyQualifiedName~Live</code> also matches offline tests with “Live” in the name, so 65 is not the number of network checks. A trait such as <code>Category=LiveVenue</code> would fix the count.</p></div>
+      <div class="card"><h3 style="margin-top:0">3. Noisy EMA example</h3><p class="sub" style="margin:0"><code>backtest-ema-cross</code> logs every order event at info level, several hundred lines, and the summary scrolls away. A <code>--quiet</code> flag or warning as default level would help.</p></div>
+      <div class="card"><h3 style="margin-top:0">4. One slow test project</h3><p class="sub" style="margin:0"><code>Bytex.Cli.Tests</code> takes 10 m 8 s of the 10 m 29 s full run; every other project finishes in under 10 s. Worth saying in CONTRIBUTING or splitting out.</p></div>
+    </div>
+  </section>
+
+  <section id="reproduce" aria-labelledby="re-h">
+    <h2 id="re-h">Reproduce it</h2>
+    <p class="sub">.NET SDK 10.0.405. Engine <code>a0e400c</code> plus the strategy commit <code>5e43bbc</code> on <a href="https://github.com/zero-bots/bytex/tree/zero-bots-atr-flush-snapback">zero-bots/bytex</a>. The sample generator's default seed is 7. Two runs give byte-identical CSVs; the SHA-256 of ours are listed below.</p>
+<pre><code>git clone -b zero-bots-atr-flush-snapback https://github.com/zero-bots/bytex
+cd bytex
+dotnet build
+dotnet run --project examples/Bytex.Examples -- write-sample-catalog ./catalog 5000
+dotnet run --project src/Bytex.Cli -- documents validate --document examples/community/zero-bots-atr-flush-snapback/strategy.json
+dotnet run --project src/Bytex.Cli -- backtest --config examples/community/zero-bots-atr-flush-snapback/backtest.json --output ./reports
+
+# this page's data, from that output
+python scripts/build_data.py ../bytex   # in a clone of zero-bots/bytex-lab</code></pre>
+    <div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>File</th><th>SHA-256</th></tr></thead><tbody id="sha"></tbody></table></div>
+  </section>
+
+  <footer>
+    Built by the ZeroBots developer · <a href="mailto:contact@zerobots.network">contact@zerobots.network</a> ·
+    <a href="https://github.com/BYTEX-TRADE/bytex">Bytex engine</a> (Apache-2.0) ·
+    <a href="https://dorahacks.io/hackathon/bytex-trading-engine">Hackathon</a>
+  </footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  var D = window.BYTEX, S = D.summary;
+  var NS = 'http://www.w3.org/2000/svg';
+  var fmt = function (v, d) { return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+  var signed = function (v, d) { return (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d); };
+  var cls = function (v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var t0 = Date.parse(D.start);
+  var idx = function (iso) { return Math.round((Date.parse(iso) - t0) / 60000); };
+
+  // theme toggle
+  var tb = document.getElementById('theme');
+  function syncLabel() { tb.textContent = document.documentElement.dataset.theme === 'dark' ? 'Light theme' : 'Dark theme'; }
+  tb.addEventListener('click', function () {
+    var t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t; localStorage.setItem('theme', t); syncLabel();
+  });
+  syncLabel();
+
+  // exchanges: counts from the test source (families + derivative + leverage + 2 history checks)
+  var EX = [
+    ['Binance', 'spot, USDT-M, COIN-M', 'spot', 5],
+    ['Bybit', 'spot, linear, inverse', 'linear', 7],
+    ['OKX', 'spot, swap', 'swap', 6],
+    ['KuCoin', 'spot, futures', 'spot', 6],
+    ['Kraken', 'spot, futures', 'spot', 4],
+    ['Bitget', 'spot, USDT', 'USDT', 6],
+    ['Gate', 'spot, futures', 'futures', 6],
+    ['Hyperliquid', 'perpetuals', 'perpetuals', 5]
+  ];
+  document.getElementById('ex-body').innerHTML = EX.map(function (e) {
+    return '<tr><td><b>' + e[0] + '</b></td><td>' + e[1] + '</td><td class="hide-sm">' + e[2] + '</td><td class="num">' + e[3] + '</td><td><span class="pill pos">passed</span></td></tr>';
+  }).join('');
+
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  // generic line chart; pts = [[x, y]], marks = [{x, y, color, shape, label}]
+  function chart(svg, pts, opts) {
+    var W = Math.max(300, svg.clientWidth || svg.parentNode.clientWidth - 20), H = W < 600 ? 220 : 320;
+    var L = 70, R = 10, T = 12, B = 26;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.innerHTML = '';
+    var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    (opts.marks || []).forEach(function (m) { ys.push(m.y); });
+    var x0 = opts.x0 != null ? opts.x0 : Math.min.apply(null, xs), x1 = opts.x1 != null ? opts.x1 : Math.max.apply(null, xs);
+    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), pad = (y1 - y0) * 0.06 || 1;
+    y0 -= pad; y1 += pad;
+    var X = function (x) { return L + (x - x0) / (x1 - x0 || 1) * (W - L - R); };
+    var Y = function (y) { return T + (y1 - y) / (y1 - y0) * (H - T - B); };
+    for (var i = 0; i <= 4; i++) {
+      var v = y0 + (y1 - y0) * i / 4, yy = Y(v);
+      el('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: 'var(--line)' }, svg);
+      el('text', { x: L - 6, y: yy + 4, 'text-anchor': 'end' }, svg).textContent = opts.yfmt(v);
+    }
+    var ticks = W < 600 ? 2 : 6;
+    for (i = 0; i <= ticks; i++) {
+      var xv = x0 + (x1 - x0) * i / ticks;
+      el('text', { x: X(xv), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === ticks ? 'end' : 'middle' }, svg).textContent = opts.xfmt(xv);
+    }
+    var d = pts.map(function (p, j) { return (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join('');
+    el('path', { d: d, fill: 'none', stroke: opts.stroke, 'stroke-width': opts.width || 1.4, 'stroke-linejoin': 'round' }, svg);
+    (opts.marks || []).forEach(function (m) {
+      var cx = X(m.x), cy = Y(m.y), s = W < 600 ? 5 : 6;
+      var p = m.shape === 'up' ? [cx, cy + 3, cx - s, cy + 3 + s * 1.6, cx + s, cy + 3 + s * 1.6] : [cx, cy - 3, cx - s, cy - 3 - s * 1.6, cx + s, cy - 3 - s * 1.6];
+      el('polygon', { points: p.join(' '), fill: m.color, stroke: 'var(--bg)', 'stroke-width': 1 }, svg);
+      el('title', {}, svg.lastChild).textContent = m.label;
+    });
+  }
+
+  var exitColor = { 'target': 'var(--accent)', 'stop': 'var(--coral)', 'time stop': 'var(--mute)' };
+  var minuteLabel = function (i) { var d = new Date(t0 + i * 60000); return d.toISOString().slice(5, 16).replace('T', ' '); };
+  var range = null;
+
+  function drawPrice() {
+    var a = range ? range[0] : 0, b = range ? range[1] : D.close.length - 1, pts = [];
+    for (var i = a; i <= b; i++) pts.push([i, D.close[i]]);
+    var marks = [];
+    D.trades.forEach(function (t, n) {
+      var i0 = idx(t.open), i1 = idx(t.close);
+      if (i0 >= a && i0 <= b) marks.push({ x: i0, y: t.entry, color: 'var(--accent)', shape: 'up', label: '#' + (n + 1) + ' buy ' + fmt(t.entry, 2) });
+      if (i1 >= a && i1 <= b) marks.push({ x: i1, y: t.exit, color: exitColor[t.exitType], shape: 'down', label: '#' + (n + 1) + ' ' + t.exitType + ' ' + fmt(t.exit, 2) });
+    });
+    chart(document.getElementById('price'), pts, {
+      stroke: 'var(--mute)', marks: marks, x0: a, x1: b,
+      yfmt: function (v) { return fmt(v, 0); }, xfmt: function (x) { return minuteLabel(Math.round(x)); }
+    });
+  }
+  function drawEquity() {
+    var pts = [];  // equity holds change points only; redraw it as steps
+    D.equity.forEach(function (p, j) { if (j) pts.push([p[0] - 1, D.equity[j - 1][1]]); pts.push(p); });
+    chart(document.getElementById('equity'), pts, {
+      stroke: 'var(--accent)', width: 2, x0: 0, x1: D.close.length - 1,
+      yfmt: function (v) { return fmt(v, 0); }, xfmt: function (x) { return minuteLabel(Math.round(x)); }
+    });
+  }
+
+  // KPIs
+  var k = [
+    [S.positions + ' trades', S.winners + ' won, ' + S.losers + ' lost (' + fmt(S.winRate * 100, 1) + ' %)', ''],
+    [signed(S.gross, 2), 'gross PnL before fees, USDT', 'ok'],
+    ['−' + fmt(S.fees, 2), 'fees paid, 0.1 % per side, USDT', 'bad'],
+    [signed(S.netPnl, 2), 'net PnL, USDT (' + signed(S.netPnl / S.startBalance * 100, 4) + ' %)', 'bad'],
+    [fmt(S.maxDd, 2), 'max drawdown, USDT (' + fmt(S.maxDdPct, 4) + ' %)', ''],
+    [fmt(S.profitFactor, 2), 'profit factor', ''],
+    [S.orders + ' / ' + S.fills, 'orders / fills', ''],
+    [fmt(S.startBalance, 0), 'starting USDT balance, plus 10 BTC (unchanged)', '']
+  ];
+  document.getElementById('kpis').innerHTML = k.map(function (c) {
+    return '<div class="card stat"><div class="v ' + c[2] + '">' + c[0] + '</div><div class="k">' + c[1] + '</div></div>';
+  }).join('');
+
+  // trades
+  var tb2 = document.getElementById('trades');
+  tb2.innerHTML = D.trades.map(function (t, n) {
+    return '<tr tabindex="0" data-i="' + n + '"><td>' + (n + 1) + '</td><td>' + t.open.replace('T', ' ').replace('Z', '') + '</td><td class="num">' + fmt(t.entry, 2) +
+      '</td><td class="num">' + fmt(t.exit, 2) + '</td><td>' + t.exitType + '</td><td class="num ' + cls(t.gross) + '">' + signed(t.gross, 2) +
+      '</td><td class="num">' + fmt(t.fees, 2) + '</td><td class="num ' + cls(t.net) + '">' + signed(t.net, 2) + '</td><td class="hide-sm mono">' + esc(t.entryOrder) + '</td></tr>';
+  }).join('');
+  var allBtn = document.getElementById('pc-all');
+  function zoom(n) {
+    var t = D.trades[n], a = idx(t.open), b = idx(t.close);
+    range = [Math.max(0, a - 40), Math.min(D.close.length - 1, b + 20)];
+    [].forEach.call(tb2.rows, function (r) { r.classList.toggle('sel', +r.dataset.i === n); });
+    allBtn.hidden = false;
+    drawPrice();
+    document.getElementById('price').scrollIntoView({ block: 'center' });
+  }
+  tb2.addEventListener('click', function (e) { var r = e.target.closest('tr'); if (r) zoom(+r.dataset.i); });
+  tb2.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoom(+e.target.dataset.i); } });
+  allBtn.addEventListener('click', function () { range = null; allBtn.hidden = true; [].forEach.call(tb2.rows, function (r) { r.classList.remove('sel'); }); drawPrice(); });
+
+  // honest section, all derived from the run
+  var n = S.positions, avgGross = S.gross / n, avgFee = S.fees / n;
+  var w = D.trades.filter(function (t) { return t.net > 0; }), l = D.trades.filter(function (t) { return t.net < 0; });
+  var avg = function (a) { return a.reduce(function (s, t) { return s + t.net; }, 0) / a.length; };
+  var notional = D.trades.reduce(function (s, t) { return s + t.entry * +t.qty; }, 0) / n;
+  document.getElementById('ho-lead').textContent = 'Before fees the 17 trades made ' + signed(S.gross, 2) + ' USDT. The sample venue charges 0.1 % on each side, ' +
+    fmt(S.fees, 2) + ' USDT in total, which turned that into ' + signed(S.netPnl, 2) + ' USDT. The data is a seeded random walk, so there is no real edge to find: the sign of the result says nothing about real markets.';
+  var mx = Math.max(Math.abs(S.gross), S.fees, Math.abs(S.netPnl));
+  document.getElementById('feebars').innerHTML = [['Gross PnL', S.gross, 'var(--lime)'], ['Fees', -S.fees, 'var(--coral)'], ['Net PnL', S.netPnl, 'var(--coral)']].map(function (r) {
+    return '<div class="bar"><span>' + r[0] + '</span><span class="track"><span class="fill" style="display:block;width:' + (Math.abs(r[1]) / mx * 100).toFixed(1) + '%;background:' + r[2] + '"></span></span><span class="num ' + cls(r[1]) + '" style="text-align:right">' + signed(r[1], 2) + '</span></div>';
+  }).join('');
+  document.getElementById('ho-points').innerHTML = [
+    'Average trade: ' + signed(avgGross, 2) + ' USDT gross against ' + fmt(avgFee, 2) + ' USDT of fees. A round trip on ~' + fmt(notional, 0) + ' USDT of BTC costs about 0.2 %, while a 2 R target on one-minute bars is only a few ATR away.',
+    'Average winner ' + signed(avg(w), 2) + ', average loser ' + signed(avg(l), 2) + ' USDT after fees: fees shrink every winner and deepen every loser.',
+    'Exits: ' + D.trades.filter(function (t) { return t.exitType === 'target'; }).length + ' targets, ' + D.trades.filter(function (t) { return t.exitType === 'stop'; }).length + ' stops, ' + D.trades.filter(function (t) { return t.exitType === 'time stop'; }).length + ' time stop.',
+    'Risk stayed small: max drawdown ' + fmt(S.maxDd, 2) + ' USDT, ' + fmt(S.maxDdPct, 4) + ' % of the account. To give the idea a fair chance it needs longer bars or a cheaper fee tier.'
+  ].map(function (s) { return '<li>' + s + '</li>'; }).join('');
+
+  document.getElementById('sha').innerHTML = Object.keys(D.sha256).map(function (f) {
+    return '<tr><td>' + f + '</td><td class="mono">' + D.sha256[f] + '</td></tr>';
+  }).join('');
+
+  function draw() { drawPrice(); drawEquity(); }
+  draw();
+  var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 120); });
+})();
+</script>
+</body>
+</html>
